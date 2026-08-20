@@ -1,0 +1,35 @@
+<svg width="82" height="78" viewBox="0 0 82 78" fill="none" xmlns="http://www.w3.org/2000/svg" style="cursor: pointer;">
+  <style>
+    /* Controls the speed of the animation */
+    .foreground {
+      transition: transform 0.1s ease-out;
+    }
+    
+    /* Pushes the X and red box down slightly on hover */
+    svg:hover .foreground {
+      transform: translate(2px, 2px);
+    }
+    
+    /* Pushes the X and red box down exactly 9px to completely overlap the shadow box behind it on click */
+    svg:active .foreground {
+      transform: translate(9px, 9px);
+    }
+  </style>
+
+  <!-- BACKGROUND SHADOW BOX -->
+  <rect x="12.5" y="12.5" width="66" height="62" fill="#000809" stroke="black" stroke-width="7"/>
+
+  <!-- FOREGROUND GROUP (Red Box + X) -->
+  <g class="foreground">
+    <rect x="3.5" y="3.5" width="66" height="62" fill="#F3413B" stroke="black" stroke-width="7"/>
+    <g clip-path="url(#clip0_2274_4885)">
+      <path d="M23.7322 20.7322C22.7559 21.7085 22.7559 23.2914 23.7322 24.2678L32.6951 33.2306L23.7322 42.1936C22.7559 43.1698 22.7559 44.7528 23.7322 45.7291C24.7085 46.7053 26.2915 46.7053 27.2678 45.7291L36.2306 36.7661L45.1936 45.7291C46.1698 46.7053 47.7528 46.7053 48.7291 45.7291C49.7053 44.7528 49.7053 43.1698 48.7291 42.1936L39.7661 33.2306L48.7291 24.2678C49.7053 23.2915 49.7053 21.7086 48.7291 20.7323C47.7526 19.756 46.1698 19.756 45.1936 20.7323L36.2306 29.6951L27.2678 20.7322C26.2915 19.7559 24.7085 19.7559 23.7322 20.7322Z" fill="#0F0F0F"/>
+    </g>
+  </g>
+
+  <defs>
+    <clipPath id="clip0_2274_4885">
+      <rect width="60" height="60" fill="white" transform="translate(6 6)"/>
+    </clipPath>
+  </defs>
+</svg>
