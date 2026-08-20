@@ -1,0 +1,29 @@
+{
+  "name": "event-checkin-system",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Real event check-in system: events, QR tickets, atomic check-ins, offline-first scanning, live dashboard, AI insights.",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "dev": "concurrently -n server,client \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix server start",
+    "seed": "npm --prefix server run seed",
+    "test:concurrency": "npm --prefix server run test:concurrency",
+    "test:smoke": "node scripts/smoke-test.js",
+    "test": "npm --prefix server run test:concurrency"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
