@@ -34,6 +34,7 @@ export default function Scan() {
   const html5Ref = useRef(null);
   const flushingRef = useRef(false);
   const lastTokenRef = useRef(null);
+  const popupTimeoutRef = useRef(null);
 
   const [online, setOnline] = useState(navigator.onLine);
   const [queue, setQueue] = useState(loadQueue);
@@ -42,6 +43,14 @@ export default function Scan() {
   const [cameraError, setCameraError] = useState('');
   const [events, setEvents] = useState(null);
   const [eventId, setEventId] = useState('');
+  const [popup, setPopup] = useState('');
+
+  function showPopup(msg) {
+    const text = String(msg || 'Scan failed').trim() || 'Scan failed';
+    setPopup(text);
+    if (popupTimeoutRef.current) clearTimeout(popupTimeoutRef.current);
+    popupTimeoutRef.current = setTimeout(() => setPopup(''), 3000);
+  }
 
   const updateQueue = useCallback((fn) => {
     setQueue((prev) => {
@@ -67,15 +76,31 @@ export default function Scan() {
         method: 'POST',
         body: JSON.stringify({ scans: pending.map((s) => ({ token: s.token, scannedAt: s.scannedAt, eventId: s.eventId })) }),
       });
-      const byToken = {};
-      d.results.forEach((r, i) => { byToken[pending[i].token] = { ...r, scannedAt: pending[i].scannedAt }; });
-      updateQueue((prev) =>
-        prev.map((s) =>
-          s.status === 'pending' && byToken[s.token]
-            ? { ...s, ...byToken[s.token], status: byToken[s.token].status }
+      const byTokenSuccess = {};
+      const failedTokens = new Set();
+      const failedMessages = [];
+      d.results.forEach((r, i) => {
+        const tok = pending[i].token;
+        if (r.status === 'checked_in') {
+          byTokenSuccess[tok] = { ...r, scannedAt: pending[i].scannedAt };
+        } else {
+          failedTokens.add(tok);
+          failedMessages.push(r.message || r.error || 'Scan failed');
+        }
+      });
+      if (failedMessages.length) {
+        // show only first message to avoid spam, but could join
+        showPopup(failedMessages[0]);
+      }
+      updateQueue((prev) => {
+        // Remove failed pending scans from logs entirely; only keep successful ones
+        const next = prev.filter((s) => !(s.status === 'pending' && failedTokens.has(s.token)));
+        return next.map((s) =>
+          s.status === 'pending' && byTokenSuccess[s.token]
+            ? { ...s, ...byTokenSuccess[s.token], status: byTokenSuccess[s.token].status }
             : s
-        )
-      );
+        );
+      });
     } catch (_) {
       // still offline or server down — leave as pending, retry later
     } finally {
@@ -107,24 +132,33 @@ export default function Scan() {
   function handleToken(token) {
     const t = String(token || '').trim();
     if (!t) return;
-    if (!eventId) return; // scanner is event-specific — need a selected event
-    if (t === lastTokenRef.current) return; // debounce same QR
+    if (!eventId) {
+      showPopup('Please select an event before scanning.');
+      return;
+    }
+    if (t === lastTokenRef.current) return; // debounce same QR — reduced frequency (3/4 reduction)
     lastTokenRef.current = t;
-    setTimeout(() => { lastTokenRef.current = null; }, 1500);
+    setTimeout(() => { lastTokenRef.current = null; }, 6000);
 
     const record = { token: t, scannedAt: new Date().toISOString(), eventId, status: 'pending' };
     const process = async () => {
       try {
         const r = await api('/api/checkins', { method: 'POST', body: JSON.stringify({ token: t, eventId }) });
-        updateQueue((prev) => [ { ...record, ...r, status: r.status }, ...prev ].slice(0, 200));
+        if (r.status === 'checked_in') {
+          updateQueue((prev) => [ { ...record, ...r, status: r.status }, ...prev ].slice(0, 200));
+        } else {
+          // Any non-success is a failure — show popup only, do not add to logs
+          showPopup(r.message || 'Scan failed');
+        }
       } catch (err) {
         if (!navigator.onLine || err.name === 'TypeError') {
           // Network failure — store locally and sync later.
           updateQueue((prev) => [ { ...record, queued: true }, ...prev ].slice(0, 200));
         } else if (err.data) {
-          updateQueue((prev) => [ { ...record, ...err.data, status: err.data.status }, ...prev ].slice(0, 200));
+          // Server returned failure status (invalid / expired / wrong_event / already_checked_in)
+          showPopup(err.data.message || err.data.error || err.message || 'Scan failed');
         } else {
-          updateQueue((prev) => [ { ...record, status: 'invalid', message: err.message }, ...prev ].slice(0, 200));
+          showPopup(err.message || 'QR code not recognized');
         }
       }
     };
@@ -145,7 +179,7 @@ export default function Scan() {
     try {
       await h.start(
         { facingMode: 'environment' },
-        { fps: 10, qrbox: (w, hh) => ({ width: Math.min(w, 260), height: Math.min(hh, 260) }) },
+        { fps: 2.5, qrbox: (w, hh) => ({ width: Math.min(w, 260), height: Math.min(hh, 260) }) },
         (text) => handleToken(text),
         () => {}
       );
@@ -159,6 +193,7 @@ export default function Scan() {
 
   useEffect(() => () => {
     if (html5Ref.current) { html5Ref.current.stop().catch(() => {}); }
+    if (popupTimeoutRef.current) clearTimeout(popupTimeoutRef.current);
   }, []);
 
   const pending = queue.filter((s) => s.status === 'pending');
@@ -261,6 +296,17 @@ export default function Scan() {
           );
         })}
       </div>
+      {popup && (
+        <div className="modal-overlay" onClick={() => setPopup('')} style={{ zIndex: 300 }}>
+          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ borderColor: 'var(--amber)', maxWidth: 380 }}>
+            <h3 style={{ margin: '0 0 10px', color: 'var(--amber)' }}>Scan failed</h3>
+            <p style={{ margin: 0, lineHeight: 1.6 }}>{popup}</p>
+            <div style={{ marginTop: 16, display: 'flex', justifyContent: 'flex-end' }}>
+              <button className="primary" onClick={() => setPopup('')}>OK</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
